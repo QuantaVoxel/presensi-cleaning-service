@@ -1,27 +1,6 @@
-# Product Requirements Document (PRD)
-# Sistem Informasi Absensi & Monitoring — PT Malaka Mitra Global
+# Product Requirements Document (PRD) — Sistem Informasi Absensi & Monitoring (PT Malaka Mitra Global)
 
-**Versi Dokumen:** 1.0  
-**Tanggal:** 12 Desember 2026  
-**Status:** Final untuk Perancangan Arsitektur & Basis Data  
-**Produk:** Sistem Informasi — Absensi & Monitoring (`absensi-cleaning-service`)  
-**Perusahaan:** PT Malaka Mitra Global  
-**Stack Teknologi Target:** Laravel 13, Livewire 4, Blade, Tailwind CSS (Vite), PHP 8.3+, PostgreSQL (`db_absensi_cleaning_service`)
-
----
-
-## Daftar Isi
-
-1. [Ringkasan Produk & Tujuan Bisnis](#1-ringkasan-produk--tujuan-bisnis)
-2. [Persona Pengguna & Hak Akses Peran](#2-persona-pengguna--hak-akses-peran)
-3. [Penyelarasan Antarmuka & Pengalaman Pengguna](#3-penyelarasan-antarmuka--pengalaman-pengguna)
-4. [Kebutuhan Fungsional Rinci](#4-kebutuhan-fungsional-rinci)
-5. [Aturan Bisnis & Penanganan Edge Cases](#5-aturan-bisnis--penanganan-edge-cases)
-6. [Kebutuhan Non-Fungsional](#6-kebutuhan-non-fungsional)
-7. [Metrik Keberhasilan](#7-metrik-keberhasilan)
-8. [Daftar Kriteria Penerimaan](#8-daftar-kriteria-penerimaan)
-
----
+**Stack Target:** Laravel 13, Livewire 4, Blade, Tailwind CSS (Vite), PHP 8.3+, PostgreSQL (`db_absensi_cleaning_service`)
 
 ## 1. Ringkasan Produk & Tujuan Bisnis
 
@@ -96,21 +75,9 @@
 
 ## 3. Penyelarasan Antarmuka & Pengalaman Pengguna
 
-Seluruh antarmuka mengacu pada dokumen standar visual `DESIGN.md` dan 3 layar referensi di `docs/ui-reference/` (`Absensi foto – izin kamera – v2.png`, `Absensi foto – kamera aktif – v2.png`, dan `Absensi foto – v2.png`), dengan penyesuaian produksi sebagai berikut:
-
-1. **Nada & Bahasa Antarmuka:** Bahasa Indonesia (`id`), *sentence case*, tenang, administratif, dan instruktif (mis. *"Aktifkan kamera untuk mengambil foto dokumentasi."*, *"Ambil foto"*, *"Gunakan foto"*). Pemisah antar-nilai terkait menggunakan peluru ` • ` (contoh: `Shift pagi • 08.00 – 16.00`, `PT Malaka Mitra Global • Petugas`).
-2. **Struktur Navigasi Sidebar (`DESIGN.md` §6.1):**
-   - Item navigasi: `Beranda`, `Jadwal kerja`, `Absensi foto`, `Riwayat absensi`, `Penilaian kinerja`, `Laporan`, `Pengaturan`.
-   - Item aktif ditandai dengan latar `tint` (`#E6F2F9`), teks `brand` (`#145581`, ketebalan 500), dan atribut `aria-current="page"`.
-   - Menu di luar cakupan fase awal (`Penilaian kinerja`, `Laporan`, `Pengaturan`) tidak boleh menampilkan data palsu; bila ditampilkan pada sidebar sesuai desain kerangka, wajib dibatasi atau diberi status belum tersedia agar tidak membingungkan pengguna.
-3. **Penghapusan Elemen Pratinjau Mockup (`DESIGN.md` §9):**
-   - Dihapus di produksi: teks *"Contoh data untuk pratinjau desain"*, pill *"SIMULASI TAMPILAN KAMERA"*, teks *"SIMULASI PRATINJAU FOTO"* beserta *"Foto asli ditampilkan setelah pengambilan"*, catatan kaki *"Tampilan contoh • ..."*, serta data dummy *"Nama petugas"* dan tanggal/jam statis.
-   - Digantikan dengan data autentik pengguna login (`auth()->user()`), jadwal aktif dari basis data, lokasi klien penempatan, status validasi GPS, dan waktu server WIB.
-4. **Perbaikan Inkonsistensi Mockup (`DESIGN.md` §10):**
-   - **Stepper pada tahap tinjau foto:** Langkah `03 Ambil & tinjau foto` tetap disorot aktif pada state `photo-review` (tidak dibiarkan kosong seperti pada gambar referensi ketiga).
-   - **Kestabilan tinggi stepper:** Bar stepper memakai tinggi tetap (`h-14` / `56px`) agar tidak terjadi pergeseran tata letak (*layout shift*) saat ukuran huruf langkah aktif berubah.
-   - **Kontras teks di dalam media frame:** Warna teks petunjuk pada latar `media` (`#D7E3EB`) ditingkatkan dari `#536A7A` menjadi `#46606F` atau `ink` (`#182B3B`) agar memenuhi standar kontras WCAG AA.
-   - **Varian banner error (`danger`):** Menambahkan banner varian `danger` (`#B42318` di atas `#FDECEA`) untuk membedakan kondisi galat (izin kamera/GPS ditolak, di luar radius GPS, di luar jendela shift, gagal unggah foto) dari banner informasi biasa (`tint` `#E6F2F9`).
+Standar visual, token warna, tipografi, tata letak, dan copy Bahasa Indonesia (`id`) mengacu penuh pada [../DESIGN.md](../DESIGN.md) dan 3 layar referensi di `docs/ui-reference/`:
+- **Navigasi Sidebar (`DESIGN.md` §6.1):** `Beranda`, `Jadwal kerja`, `Absensi foto`, `Riwayat absensi` aktif pada Fase 1; `Penilaian kinerja`, `Laporan`, dan `Pengaturan` tetap placeholder nonaktif (dilarang menampilkan data palsu).
+- **Wajib Produksi (`DESIGN.md` §9–§10):** Hapus seluruh label *preview-only* mockup, sorot Step `03` pada state `photo-review`, gunakan tinggi stepper tetap (`h-14`), pastikan kontras teks frame memenuhi WCAG AA, dan gunakan banner `danger` untuk kondisi galat.
 
 ---
 

@@ -1,27 +1,6 @@
-# Arsitektur Sistem — Sistem Informasi Absensi & Monitoring
-# PT Malaka Mitra Global
+# Arsitektur Sistem — Sistem Informasi Absensi & Monitoring (PT Malaka Mitra Global)
 
-**Versi Dokumen:** 1.0  
-**Tanggal:** 12 Desember 2026  
-**Status:** Final untuk Perancangan Basis Data & Diagram Sistem  
-**Produk:** Sistem Informasi — Absensi & Monitoring (`absensi-cleaning-service`)  
-**Perusahaan:** PT Malaka Mitra Global  
-**Dokumen Acuan:** [PRD.md](file:///home/venom/Desktop/developement/laravel/absensi-cleaning-service/docs/PRD.md), [DESIGN.md](file:///home/venom/Desktop/developement/laravel/absensi-cleaning-service/DESIGN.md), [composer.json](file:///home/venom/Desktop/developement/laravel/absensi-cleaning-service/composer.json), [.env](file:///home/venom/Desktop/developement/laravel/absensi-cleaning-service/.env)
-
----
-
-## Daftar Isi
-
-1. [Ringkasan & Prinsip Arsitektur](#1-ringkasan--prinsip-arsitektur)
-2. [Stack Teknologi & Konfigurasi Lingkungan](#2-stack-teknologi--konfigurasi-lingkungan)
-3. [Diagram Arsitektur Sistem](#3-diagram-arsitektur-sistem)
-4. [Struktur Direktori & Tanggung Jawab Layer](#4-struktur-direktori--tanggung-jawab-layer)
-5. [Alur Teknis Utama](#5-alur-teknis-utama)
-6. [Keamanan, Reliabilitas & Penanganan Error](#6-keamanan-reliabilitas--penanganan-error)
-7. [Strategi Pengujian & Kualitas Kode](#7-strategi-pengujian--kualitas-kode)
-8. [Ketertelusuran & Keputusan Arsitektur untuk Dokumen Lanjutan](#8-ketertelusuran--keputusan-arsitektur-untuk-dokumen-lanjutan)
-
----
+**Acuan:** [PRD.md](PRD.md), [../DESIGN.md](../DESIGN.md), [DATABASE-SCHEME.md](DATABASE-SCHEME.md)
 
 ## 1. Ringkasan & Prinsip Arsitektur
 
@@ -42,14 +21,14 @@ Arsitektur sistem dibangun di atas enam prinsip utama:
 
 ### 2.1 Komponen Stack Terpasang
 
-Berdasarkan [composer.json](file:///home/venom/Desktop/developement/laravel/absensi-cleaning-service/composer.json), [package.json](file:///home/venom/Desktop/developement/laravel/absensi-cleaning-service/package.json), dan [.env](file:///home/venom/Desktop/developement/laravel/absensi-cleaning-service/.env), fondasi teknologi yang digunakan adalah sebagai berikut:
+Berdasarkan [composer.json](../composer.json), [package.json](../package.json), dan `.env`, fondasi teknologi yang digunakan adalah sebagai berikut:
 
 | Lapisan | Teknologi & Versi | Peran dalam Arsitektur |
 |---|---|---|
 | **Runtime Bahasa** | PHP `^8.3` (lingkungan eksekusi PHP 8.5) | Bahasa pemrograman backend dengan *typed properties*, *constructor property promotion*, dan *Backed Enums* |
 | **Framework Backend** | Laravel `^13.17` (`laravel/framework`) | Routing, autentikasi sesi, middleware, otorisasi Policy, validasi Form Request, abstraksi Filesystem, dan transaksi DB |
 | **UI Reaktif Server** | Livewire `^4.4.12` + `livewire/blaze` `^1.0` | Komponen interaktif server-rendered untuk dashboard, jadwal kerja, master lokasi/shift, riwayat absensi, dan sinkronisasi status absensi |
-| **Template & Styling** | Blade + Tailwind CSS `^4.0.7` (`@tailwindcss/vite` `^4.1.11`) | Tata letak, komponen UI sesuai [DESIGN.md](file:///home/venom/Desktop/developement/laravel/absensi-cleaning-service/DESIGN.md), dan utilitas styling responsif berbasis `@theme` |
+| **Template & Styling** | Blade + Tailwind CSS `^4.0.7` (`@tailwindcss/vite` `^4.1.11`) | Tata letak, komponen UI sesuai [DESIGN.md](../DESIGN.md), dan utilitas styling responsif berbasis `@theme` |
 | **Asset Bundler** | `vite-plus` `1.8.0` + `laravel-vite-plugin` `^3.1` | Kompilasi aset CSS/JS (`resources/css/app.css`, `resources/js/app.js`) via `vp dev` / `vp build` |
 | **Client Media & Lokasi** | Web API (`getUserMedia`, `<canvas>`, `Geolocation API`, `fetch`) + Alpine.js (bawaan Livewire 4) | Pengambilan foto selfie JPEG 0.85, pembacaan GPS akurasi tinggi, kontrol state frame kamera, dan pengiriman `FormData` |
 | **Basis Data** | PostgreSQL (`DB_CONNECTION=pgsql`, `db_absensi_cleaning_service`) | Penyimpanan relasional transaksional untuk pengguna, lokasi klien, shift, jadwal kerja, catatan absensi, sesi, cache, dan antrean |
@@ -58,7 +37,7 @@ Berdasarkan [composer.json](file:///home/venom/Desktop/developement/laravel/abse
 
 ### 2.2 Penyelarasan Konfigurasi Proyek
 
-Berdasarkan pemeriksaan [config/app.php](file:///home/venom/Desktop/developement/laravel/absensi-cleaning-service/config/app.php), [config/database.php](file:///home/venom/Desktop/developement/laravel/absensi-cleaning-service/config/database.php), [config/filesystems.php](file:///home/venom/Desktop/developement/laravel/absensi-cleaning-service/config/filesystems.php), [config/session.php](file:///home/venom/Desktop/developement/laravel/absensi-cleaning-service/config/session.php), dan [.env](file:///home/venom/Desktop/developement/laravel/absensi-cleaning-service/.env), penyelarasan konfigurasi berikut wajib diterapkan pada fase implementasi:
+Berdasarkan pemeriksaan [config/app.php](../config/app.php), [config/database.php](../config/database.php), [config/filesystems.php](../config/filesystems.php), [config/session.php](../config/session.php), dan `.env`, penyelarasan konfigurasi berikut wajib diterapkan pada fase implementasi:
 
 | Berkas Konfigurasi | Kondisi Awal Repositori | Target Arsitektur Produksi | Alasan Teknis |
 |---|---|---|---|
@@ -66,7 +45,8 @@ Berdasarkan pemeriksaan [config/app.php](file:///home/venom/Desktop/developement
 | `.env` (Database) | `DB_CONNECTION=pgsql`, `DB_DATABASE=db_absensi_cleaning_service` | Dipertahankan pada koneksi `pgsql` dengan kredensial aman di lingkungan target | Menjadikan PostgreSQL satu-satunya basis data operasional (bukan SQLite) |
 | `config/filesystems.php` | `'default' => env('FILESYSTEM_DISK', 'local')`, root `local` di `storage/app/private` | Mempertahankan `FILESYSTEM_DISK=local` untuk foto absensi; tidak pernah memakai disk `public` | Menjamin berkas foto berada di luar direktori publik web server |
 | `config/session.php` | `'driver' => 'database'`, `'http_only' => true`, `'same_site' => 'lax'` | Tetap `database`; aktifkan `SESSION_SECURE_COOKIE=true` di staging/produksi HTTPS | Melindungi cookie sesi dari intersepsi jaringan non-HTTPS dan akses skrip klien |
-| `resources/css/app.css` | Font default `Instrument Sans` | Menambahkan token warna & radius `@theme` sesuai [DESIGN.md](file:///home/venom/Desktop/developement/laravel/absensi-cleaning-service/DESIGN.md) §11.1 (`Inter`, `page`, `brand`, `primary`, `danger`, dll.) | Konsistensi visual antara desain dan implementasi Blade/Tailwind v4 |
+| `resources/css/app.css` | Font default `Instrument Sans` | Menambahkan token warna & radius `@theme` sesuai [DESIGN.md](../DESIGN.md) §11.1 (`Inter`, `page`, `brand`, `primary`, `danger`, dll.) | Konsistensi visual antara desain dan implementasi Blade/Tailwind v4 |
+| `lang/id/absensi.php` | Belum tersedia | Sediakan kamus teks UI Bahasa Indonesia sesuai [DESIGN.md](../DESIGN.md) §8 | Memisahkan copy UI dari template Blade |
 
 ---
 
@@ -150,7 +130,7 @@ flowchart TB
 
 ### 4.1 Pohon Direktori Aplikasi Target
 
-Struktur berikut mematuhi konvensi standar Laravel 13 pada repositori saat ini tanpa menambah folder akar baru di luar standar framework:
+> **Catatan Status:** Daftar di bawah adalah **target implementasi** (saat ini repositori masih pada kerangka awal Laravel 13 dengan `User.php`, `Controller.php`, `AppServiceProvider.php`, dan 3 migrasi bawaan). Struktur berikut mematuhi konvensi standar Laravel 13 tanpa menambah folder akar baru:
 
 ```text
 app/
@@ -377,7 +357,7 @@ Aturan detil jendela waktu di `AttendanceService`:
 ### 5.4 Penyimpanan Foto pada Disk Privat & Penyajian Terotorisasi
 
 1. **Konfigurasi Disk Privat:**
-   - Sesuai [config/filesystems.php](file:///home/venom/Desktop/developement/laravel/absensi-cleaning-service/config/filesystems.php), disk `local` mengarah ke `storage_path('app/private')` (`'serve' => true` pada Laravel 13, namun tidak dipetakan ke URL publik mana pun tanpa rute eksplisit).
+   - Sesuai [config/filesystems.php](../config/filesystems.php), disk `local` mengarah ke `storage_path('app/private')` (`'serve' => true` pada Laravel 13, namun tidak dipetakan ke URL publik mana pun tanpa rute eksplisit).
    - Berkas foto disimpan menggunakan `Storage::disk('local')->putFileAs(...)` atau `put(...)` ke direktori terstruktur per tanggal WIB dan ID jadwal:
      `attendances/{YYYY}/{MM}/{DD}/schedule-{work_schedule_id}-{mode}-{uuid}.jpg`
    - Nama berkas acak (`Str::uuid()`) mencegah enumerasi path dan mengabaikan nama berkas asli dari perangkat klien.
@@ -430,23 +410,11 @@ Sistem menerapkan kontrol akses berbasis peran (*Role-Based Access Control*) sed
 | **Menggunakan aplikasi *Mock Location* / akurasi GPS palsu atau buruk** | Server mencatat `accuracy_meters` dan `distance_meters` pada setiap record absensi untuk audit Pengawas/Admin, mewajibkan `maximumAge: 0` di browser, dan menegakkan ambang batas kewajaran `accuracy_meters` di server. |
 | **Pengajuan ganda (klik cepat atau 2 tab paralel)** | Tombol UI dikunci saat loading; di server, transaksi PostgreSQL memakai `lockForUpdate()` pada baris `work_schedules` dan ditegakkan oleh *unique constraint* `(work_schedule_id, mode)`. |
 
-### 6.4 Matriks Penanganan Error & Skenario Kegagalan (Kamera, GPS, Jaringan)
+### 6.4 Penanganan Error & Kegagalan
 
-Seluruh skenario kegagalan berikut mengacu pada `EC-01` s.d. `EC-10` di [PRD.md](file:///home/venom/Desktop/developement/laravel/absensi-cleaning-service/docs/PRD.md) dan menggunakan varian banner **`danger`** (`#B42318` di atas `#FDECEA`) sesuai [DESIGN.md](file:///home/venom/Desktop/developement/laravel/absensi-cleaning-service/DESIGN.md) §3 & §10:
-
-| Skenario Kegagalan | Kode / Kondisi | Respons Sistem & Perilaku UI | Pemulihan Pengguna |
-|---|---|---|---|
-| **Izin kamera ditolak** (`EC-01`) | `NotAllowedError` / `PermissionDeniedError` | Tetap di state `camera-permission`; tampilkan banner `danger` berisi panduan membuka izin kamera di peramban; tidak ada error JS tak tertangani. | Petugas mengaktifkan izin kamera pada ikon alamat peramban lalu klik **Aktifkan kamera** lagi. |
-| **Kamera tidak ada / sibuk / tidak cocok** (`EC-02`) | `NotFoundError`, `NotReadableError`, `OverconstrainedError` | Tetap di state `camera-permission`; hentikan track sisa bila ada; tampilkan banner `danger` spesifik sesuai jenis error. | Petugas menutup aplikasi lain yang memakai kamera atau mengganti perangkat, lalu klik **Aktifkan kamera**. |
-| **Akses bukan HTTPS (*Insecure Context*)** | `!window.isSecureContext` | Blokir aktivasi kamera/GPS; tampilkan banner `danger` bahwa fitur kamera dan lokasi memerlukan koneksi HTTPS yang aman. | Administrator memastikan aplikasi diakses melalui HTTPS (atau `localhost` saat pengembangan). |
-| **Izin GPS ditolak / nonaktif / timeout** (`EC-03`) | `PERMISSION_DENIED`, `POSITION_UNAVAILABLE`, `TIMEOUT` | Validasi GPS bersifat wajib: pengiriman absensi diblokir, tampilkan banner `danger` dengan instruksi menyalakan GPS/izin lokasi. | Petugas mengaktifkan layanan lokasi perangkat dan menekan tombol **Perbarui lokasi** tanpa memuat ulang halaman. |
-| **Di luar radius *geofence* lokasi klien** (`EC-04`) | `jarak > radius_meters` (HTTP 422) | Di pratinjau tampil peringatan di luar radius; saat submit, server menolak HTTP 422 dengan selisih jarak (`[jarak] m dari batas [radius] m`); foto & record **tidak disimpan**. | Petugas berpindah ke dalam area kerja lokasi klien, klik **Perbarui lokasi**, lalu mengirim ulang foto yang sudah diambil. |
-| **Akurasi GPS terlalu rendah / koordinat tidak valid** (`EC-05`) | Koordinat invalid atau `accuracy_meters` melampaui ambang batas | Tolak pengajuan dengan HTTP 422 dan pesan panduan mencari area dengan sinyal GPS lebih stabil (mis. dekat jendela/pintu gedung). | Petugas menunggu penguncian GPS yang lebih akurat, tekan **Perbarui lokasi**, lalu kirim ulang. |
-| **Di luar jendela shift / tidak ada jadwal aktif** (`EC-06`) | Pergantian menit atau tidak ada jadwal aktif (HTTP 422) | Pada Langkah 01 tombol `Aktifkan kamera` dinonaktifkan; jika jendela habis saat di Langkah 03, server menolak HTTP 422 dan Livewire menyinkronkan status terbaru. | Petugas menghubungi Pengawas/Admin bila penjadwalan belum dibuat atau sudah lewat jendela. |
-| **Duplikasi Absen Masuk / Pulang** (`EC-07`) | Sudah tercatat pada mode terkait (HTTP 409/422) | Batasan unik PostgreSQL + `lockForUpdate()` menolak baris ganda; Livewire menyinkronkan `STATUS HARI INI` dengan waktu yang sudah tercatat. | Tidak perlu aksi ulang; status sudah tersimpan sah di sistem. |
-| **Kegagalan jaringan, timeout, atau server 5xx** (`EC-08`) | `fetch` network error / HTTP 500–504 | Spinner tombol **Gunakan foto** dihentikan dan tombol diaktifkan lagi; **foto hasil tangkapan pada state `photo-review` tetap dipertahankan di memori browser**; tampilkan banner `danger`. | Petugas tidak perlu memfoto ulang; cukup tekan **Gunakan foto** kembali saat sinyal stabil. |
-| **Sesi atau token CSRF kedaluwarsa** (`EC-08`) | HTTP 419 / 401 | Hentikan loading; tampilkan banner `danger` yang menjelaskan sesi telah habis dan sediakan tombol muat ulang halaman / login ulang. | Petugas memperbarui sesi dan melakukan absensi kembali. |
-| **Format/ukuran file tidak valid** (`EC-10`) | Gagal `mimes:jpeg,jpg` atau `max:2048` (HTTP 422) | `StoreAttendanceRequest` menolak sebelum penulisan file ke disk privat dan mengembalikan pesan error Bahasa Indonesia. | Petugas memilih **Ambil ulang** jika blob korup atau melebihi batas ukuran. |
+Seluruh perilaku UI & error `EC-01`–`EC-10` mengikuti [PRD.md](PRD.md) §5.2 dan varian banner `danger` pada [DESIGN.md](../DESIGN.md) §3 & §6.6. Kontrak tambahan tingkat backend:
+- **HTTP Status & Retensi Foto Klien:** `422` untuk validasi file/koordinat/geofence/jendela shift, `409` untuk konflik duplikasi, `419`/`401` untuk sesi kedaluwarsa, `5xx` tanpa membocorkan stack/path. Saat HTTP non-2xx/network error, JS mempertahankan foto pratinjau di memori (`photo-review`).
+- **Roll-back Berkas Atomik:** Jika `DB::transaction()` gagal setelah file tersimpan ke disk `local`, `catch` menghapus `$storedPath` secara sinkron (`Storage::disk('local')->delete($storedPath)`).
 
 ---
 
@@ -470,15 +438,6 @@ Mengacu pada `composer.json` dan aturan proyek (`AGENTS.md`), verifikasi impleme
 
 ---
 
-## 8. Ketertelusuran & Keputusan Arsitektur untuk Dokumen Lanjutan
+## 8. Dokumen Terkait
 
-Dokumen arsitektur ini menetapkan keputusan desain yang wajib dirujuk secara konsisten oleh dokumen perancangan berikutnya:
-
-1. **Acuan ke `docs/DATABASE-SCHEME.md` & `docs/DATABASE-DIAGRAM.md`:**
-   - Lima tabel domain utama pada PostgreSQL (`db_absensi_cleaning_service`): `users`, `client_locations`, `shifts`, `work_schedules`, dan `attendances` (ditambah 7 tabel infrastruktur Laravel: `password_reset_tokens`, `sessions`, `cache`, `cache_locks`, `jobs`, `job_batches`, `failed_jobs`).
-   - Kolom wajib kunci pada `attendances` untuk mendukung arsitektur ini: `work_schedule_id`, `user_id`, `client_location_id`, `mode`, `recorded_at`, `status`, `late_minutes`, `early_leave_minutes`, `latitude`, `longitude`, `accuracy_meters`, `distance_meters`, `geofence_status`, `photo_disk`, dan `photo_path`, beserta *unique constraint* `(work_schedule_id, mode)`.
-2. **Acuan ke `docs/USE-CASE-DIAGRAM.md`, `docs/SQUENCE-DIAGRAM.md`, dan `docs/DIAGRAM-ACTIVITY.md`:**
-   - Penamaan aktor tetap konsisten: **Petugas** dan **Pengawas/Admin**.
-   - Alur sequence dan activity wajib mencerminkan interaksi **Browser (`getUserMedia` + `Geolocation API` + `FormData`) -> `AttendanceSubmissionController` -> `AttendanceService` & `GeofenceService` -> Private Disk `local` -> PostgreSQL**, serta rute terotorisasi **Pengawas/Admin / Petugas -> `AttendancePhotoController` -> `AttendancePolicy` -> Private Disk `local`**.
-3. **Catatan Implementasi Konfigurasi Awal:**
-   - Saat implementasi dimulai, perbarui `config/app.php` (`timezone` menjadi `'Asia/Jakarta'`, `locale` menjadi `'id'`), terapkan token Tailwind v4 di [resources/css/app.css](file:///home/venom/Desktop/developement/laravel/absensi-cleaning-service/resources/css/app.css), dan sediakan berkas terjemahan `lang/id/absensi.php` sesuai [DESIGN.md](file:///home/venom/Desktop/developement/laravel/absensi-cleaning-service/DESIGN.md).
+Detail skema SQL & indeks ada di [DATABASE-SCHEME.md](DATABASE-SCHEME.md); diagram ERD, Use Case, Sequence, dan Activity berada di [docs/INDEX.md](INDEX.md).

@@ -1,0 +1,41 @@
+# Ignore generated, vendor, lockfile, and duplicate agent-tooling files from search/indexing
+
+# Lockfiles
+composer.lock
+package-lock.json
+
+# Dependencies & build artifacts
+/vendor/
+/node_modules/
+/public/build/
+/public/hot
+
+# Laravel runtime, cache, logs & starter sqlite
+/storage/
+/bootstrap/cache/
+/database/*.sqlite
+/.phpunit.cache/
+.phpunit.result.cache
+
+# Binary UI mockups (read explicitly when implementing UI)
+/docs/ui-reference/*.png
+
+# Generated Boost skill duplicates & IDE plumbing
+/.agents/
+/.claude/
+/.grok/
+/.junie/
+/.zed/
+/.mcp.json
+
+# AgentsRoom runtime state (memory/ is read explicitly via INDEX.md)
+/.agentsroom/sessions/
+/.agentsroom/agent-mail/
+/.agentsroom/team-runs/
+/.agentsroom/backlog-attachments/
+/.agentsroom/*-cache.json
+/.agentsroom/*-personal.json
+/.agentsroom/agents-local.json
+/.agentsroom/handoff-*
+/.agentsroom/fork-context-*
+/.agentsroom/transfer-context-*

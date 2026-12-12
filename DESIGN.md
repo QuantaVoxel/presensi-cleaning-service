@@ -386,17 +386,13 @@ Livewire 4 page components (`app/Livewire/`): `HomeDashboard`, `WorkScheduleMana
 </x-layouts.app>
 ```
 
-### 11.4 Behaviour & backend
+### 11.4 Backend & security contract
 
-Aligned with [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/DATABASE-SCHEME.md](docs/DATABASE-SCHEME.md):
-
-* **Database (`PostgreSQL`):** `DB_CONNECTION=pgsql`, database `db_absensi_cleaning_service`. Core domain tables: `users` (`role IN ('petugas', 'pengawas', 'admin')`, `is_active`), `client_locations` (`latitude NUMERIC(10,7)`, `longitude NUMERIC(10,7)`, `radius_meters` default `100`, range `10`–`5000`), `shifts` (`is_overnight`, check-in/check-out windows & tolerances), `work_schedules` (partial unique index `uq_work_schedules_user_date_shift_active`), and `attendances` (separate event rows for `mode IN ('check_in', 'check_out')` with `UNIQUE (work_schedule_id, mode)`, `recorded_at TIMESTAMPTZ`, `geofence_status`, `photo_disk = 'local'`, and **no `SoftDeletes`**).
-* **Secure context & browser capture (`resources/js/attendance-capture.js`):** Both `getUserMedia` (`{ video: { facingMode: "user" }, audio: false }`) and `Geolocation API` (`enableHighAccuracy: true, timeout: 15000, maximumAge: 0`) require HTTPS (or `localhost` in dev). Capture via `<canvas>` → `canvas.toBlob(cb, "image/jpeg", 0.85)`; always call `stream.getTracks().forEach(t => t.stop())` on capture, retake, leave, `pagehide`/`beforeunload`, and success.
-* **Form submission & request validation (`AttendanceSubmissionController` + `StoreAttendanceRequest`):** Submit to `POST /absensi-foto` using `FormData` + `X-CSRF-TOKEN` (`photo`, `work_schedule_id`, `latitude`, `longitude`, `accuracy_meters`). Validate server-side: `photo` (`required|image|mimes:jpeg,jpg|max:2048`), `latitude` (`required|numeric|between:-90,90`), `longitude` (`required|numeric|between:-180,180`), `accuracy_meters` (`nullable|numeric|min:0|max:100000`), and `work_schedule_id` (`required|integer|exists:work_schedules,id`).
-* **Mandatory GPS validation (`App\Services\GeofenceService`):** Server loads `ClientLocation` directly from the authenticated officer's `WorkSchedule` in PostgreSQL (never trusting client coordinates/radius claims) and computes **Haversine** distance ($R = 6{,}371{,}000\text{ m}$). Rejects `distance_meters > radius_meters` or unacceptable `accuracy_meters` with **HTTP 422** before writing any file or attendance row.
-* **Authoritative server clock, mode & atomic persistence (`App\Services\AttendanceService`):** Never trust the client clock or client mode claim. Set `'timezone' => 'Asia/Jakarta'` and `'locale' => 'id'` in `config/app.php`; use `CarbonImmutable::now('Asia/Jakarta')` and format with `translatedFormat('l, d F Y')` + `H.i` + `" WIB"`. `AttendanceService` resolves active `WorkSchedule` (including `is_overnight` shifts spanning `work_date - 1 day`), gates `ABSEN MASUK` (`check_in`, computing `on_time` / `late` + `late_minutes`) vs `ABSEN PULANG` (`check_out`, requiring existing `check_in`, computing `on_time` / `early_leave` + `early_leave_minutes`), locks `WorkSchedule` with `lockForUpdate()` inside `DB::transaction()`, writes the JPEG to private disk `local`, and deletes the file in a compensating `catch` block (`Storage::disk('local')->delete($storedPath)`) if the PostgreSQL transaction fails.
-* **Schedule conflict prevention (`App\Services\ScheduleService`):** Validates anti-overlap across `work_date - 1`, `work_date`, and `work_date + 1` (covering overnight shifts) before assigning multi-location shifts.
-* **Private photo storage & authorized delivery (`AttendancePhotoController` + `AttendancePolicy`):** Store photos on private disk `local` (`storage/app/private/attendances/{YYYY}/{MM}/{DD}/schedule-{id}-{mode}-{uuid}.jpg`), never `public`. Serve exclusively via `GET /absensi/foto/{attendance}` protected by `auth`, `active`, and `AttendancePolicy::viewPhoto` (owner or `pengawas`/`admin`), with `Cache-Control: private, no-store, max-age=0` and `X-Content-Type-Options: nosniff`.
+Backend specification lives in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/DATABASE-SCHEME.md](docs/DATABASE-SCHEME.md). Key UI-facing contracts:
+* **Server authority (`Asia/Jakarta`, `id`):** Never trust client time or mode. `AttendanceService` resolves active `WorkSchedule` (including `is_overnight` shifts on `work_date - 1 day`), computes `ABSEN MASUK`/`ABSEN PULANG`, and formats dates as `translatedFormat('l, d F Y')` + `H.i` + `" WIB"`.
+* **Client capture (`resources/js/attendance-capture.js`):** Requires `window.isSecureContext`; uses `getUserMedia({ video: { facingMode: "user" }, audio: false })` + `Geolocation API` (`enableHighAccuracy: true, timeout: 15000, maximumAge: 0`) -> `<canvas>` JPEG `0.85`; stops tracks (`track.stop()`) on capture, retake, back, `pagehide`/`beforeunload`, and success.
+* **Submission (`POST /absensi-foto`):** `FormData` (`photo`, `work_schedule_id`, `latitude`, `longitude`, `accuracy_meters`) + `X-CSRF-TOKEN` -> `AttendanceSubmissionController` (`StoreAttendanceRequest`: `jpeg/jpg <= 2048 KB`) -> `GeofenceService` (Haversine $R=6{,}371{,}000\text{ m}$) -> `DB::transaction` + `lockForUpdate()` + private disk `local` (`storage/app/private/attendances/...`, compensating delete on DB error).
+* **Private photo viewing (`GET /absensi/foto/{attendance}`):** Protected by `auth`, `active`, and `AttendancePolicy::viewPhoto` (owner or `pengawas`/`admin`), streamed with `Cache-Control: private, no-store, max-age=0` and `X-Content-Type-Options: nosniff`.
 
 ### 11.5 Accessibility checklist
 
@@ -408,17 +404,6 @@ Aligned with [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/DATABASE-SCH
 
 ---
 
-## 12. Reference documents (`docs/`)
+## 12. Reference documents
 
-All system specifications and diagrams live in `docs/` and govern implementation alongside this design guide:
-
-| Document | Scope |
-|---|---|
-| [docs/PRD.md](docs/PRD.md) | Product requirements (`FR-01`–`FR-04`), user roles (`Petugas`, `Pengawas/Admin`), business rules (`AB-01`–`AB-07`), edge cases (`EC-01`–`EC-10`), and acceptance criteria (`AC-01`–`AC-20`) |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Laravel 13 + Livewire 4 architecture, `AttendanceService`, `GeofenceService`, `ScheduleService`, `FormData` upload flow, private disk `local`, and security controls |
-| [docs/DATABASE-SCHEME.md](docs/DATABASE-SCHEME.md) | PostgreSQL (`db_absensi_cleaning_service`) schema, 5 domain tables + 7 Laravel tables, DDL, constraints, indexes, and SoftDeletes policy |
-| [docs/USE-CASE-DIAGRAM.md](docs/USE-CASE-DIAGRAM.md) | Mermaid Use Case diagram (`UC-01`–`UC-08`), actors, and role authorization matrix |
-| [docs/DATABASE-DIAGRAM.md](docs/DATABASE-DIAGRAM.md) | Mermaid ERD for core domain tables and full Laravel infrastructure tables |
-| [docs/SQUENCE-DIAGRAM.md](docs/SQUENCE-DIAGRAM.md) | Mermaid Sequence diagrams covering page load, camera + GPS capture, failure recovery, schedule/location management, and private photo access |
-| [docs/DIAGRAM-ACTIVITY.md](docs/DIAGRAM-ACTIVITY.md) | Mermaid Activity diagrams with 3 swimlanes (*User*, *Browser*, *Laravel & PostgreSQL*) for field attendance and supervisor management |
-| [docs/ui-reference/](docs/ui-reference/) | Original high-resolution PNG mockups (`Absensi foto – izin kamera – v2.png`, `Absensi foto – kamera aktif – v2.png`, `Absensi foto – v2.png`) |
+See [docs/INDEX.md](docs/INDEX.md) for the full documentation map (`PRD.md`, `ARCHITECTURE.md`, `DATABASE-SCHEME.md`, `docs/reference/` diagrams, and `docs/ui-reference/` PNGs).

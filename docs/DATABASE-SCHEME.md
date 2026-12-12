@@ -1,30 +1,7 @@
-# Spesifikasi Skema Basis Data PostgreSQL
-# Sistem Informasi Absensi & Monitoring — PT Malaka Mitra Global
+# Spesifikasi Skema Basis Data PostgreSQL — Absensi & Monitoring (PT Malaka Mitra Global)
 
-**Versi Dokumen:** 1.0  
-**Tanggal:** 12 Desember 2026  
-**Status:** Final untuk Pembuatan Diagram Basis Data & Migrasi Laravel 13  
-**Produk:** Sistem Informasi — Absensi & Monitoring (`absensi-cleaning-service`)  
-**Perusahaan:** PT Malaka Mitra Global  
-**Mesin Basis Data:** PostgreSQL (`DB_CONNECTION=pgsql`, nama basis data `db_absensi_cleaning_service`)  
-**Dokumen Acuan:** [PRD.md](file:///home/venom/Desktop/developement/laravel/absensi-cleaning-service/docs/PRD.md), [ARCHITECTURE.md](file:///home/venom/Desktop/developement/laravel/absensi-cleaning-service/docs/ARCHITECTURE.md), [.env](file:///home/venom/Desktop/developement/laravel/absensi-cleaning-service/.env), [config/database.php](file:///home/venom/Desktop/developement/laravel/absensi-cleaning-service/config/database.php), dan [database/migrations/](file:///home/venom/Desktop/developement/laravel/absensi-cleaning-service/database/migrations)
-
----
-
-## Daftar Isi
-
-1. [Ringkasan & Prinsip Perancangan Skema](#1-ringkasan--prinsip-perancangan-skema)
-2. [Konfigurasi PostgreSQL & Konvensi Tipe Data](#2-konfigurasi-postgresql--konvensi-tipe-data)
-3. [Inventaris Entitas & Pemetaan Tabel](#3-inventaris-entitas--pemetaan-tabel)
-4. [Spesifikasi Rinci Tabel Domain Utama](#4-spesifikasi-rinci-tabel-domain-utama)
-5. [Spesifikasi Tabel Infrastruktur Laravel Bawaan](#5-spesifikasi-tabel-infrastruktur-laravel-bawaan)
-6. [Skrip DDL PostgreSQL Lengkap](#6-skrip-ddl-postgresql-lengkap)
-7. [Strategi Indeks & Kueri Kritis Operasional](#7-strategi-indeks--kueri-kritis-operasional)
-8. [Pemetaan ke Migrasi Laravel 13 & Kebijakan SoftDeletes](#8-pemetaan-ke-migrasi-laravel-13--kebijakan-softdeletes)
-9. [Kebijakan Retensi, Pengarsipan Foto Privat & Pemeliharaan](#9-kebijakan-retensi-pengarsipan-foto-privat--pemeliharaan)
-10. [Matriks Penyelarasan Antar-Dokumen](#10-matriks-penyelarasan-antar-dokumen)
-
----
+**Mesin Basis Data:** PostgreSQL (`DB_CONNECTION=pgsql`, `db_absensi_cleaning_service`, zona `Asia/Jakarta`)  
+**Acuan:** [PRD.md](PRD.md), [ARCHITECTURE.md](ARCHITECTURE.md), [config/database.php](../config/database.php), [database/migrations/](../database/migrations)
 
 ## 1. Ringkasan & Prinsip Perancangan Skema
 
@@ -35,7 +12,7 @@ Skema ini dibangun di atas enam prinsip desain basis data:
 1. **Integritas Data Ditegakkan di Level PostgreSQL:** Aturan bisnis kritis tidak hanya bergantung pada validasi PHP/Laravel, melainkan dikunci langsung melalui `CHECK` constraints, `UNIQUE` constraints (termasuk *partial unique index*), dan `FOREIGN KEY` dengan kebijakan `ON DELETE` yang ketat.
 2. **Satu Sumber Kebenaran Waktu (`TIMESTAMPTZ` & Zona `Asia/Jakarta`):** Seluruh kolom stempel waktu menggunakan `TIMESTAMPTZ` (`TIMESTAMP WITH TIME ZONE`). Aplikasi Laravel (`timezone => 'Asia/Jakarta'`) dan sesi koneksi PostgreSQL beroperasi secara konsisten dalam WIB sehingga konversi dan perbandingan jendela shift akurat di seluruh server.
 3. **Model Event Absensi Terpisah (`check_in` & `check_out`):** Tabel `attendances` merekam satu baris per kejadian absensi (`mode`: `'check_in'` atau `'check_out'`) yang terhubung ke `work_schedules` dengan batasan unik `(work_schedule_id, mode)`. Pendekatan ini:
-   - Selaras langsung dengan [PRD.md](file:///home/venom/Desktop/developement/laravel/absensi-cleaning-service/docs/PRD.md) (§7 & EC-07) dan [ARCHITECTURE.md](file:///home/venom/Desktop/developement/laravel/absensi-cleaning-service/docs/ARCHITECTURE.md) (§4.5, §5.3, §5.4, §8) termasuk rute foto per baris `GET /absensi/foto/{attendance}`;
+   - Selaras langsung dengan [PRD.md](PRD.md) (§7 & EC-07) dan [ARCHITECTURE.md](ARCHITECTURE.md) (§4.2, §5.3, §5.4) termasuk rute foto per baris `GET /absensi/foto/{attendance}`;
    - Menjamin tidak ada kolom foto/GPS bernilai `NULL` hanya karena petugas baru melakukan Absen Masuk dan belum Absen Pulang;
    - Bersifat *append-only* (insert baru per aksi dengan `SELECT ... FOR UPDATE` pada `work_schedules`), sehingga rekaman Absen Masuk tidak pernah termutasi saat Absen Pulang dikirim.
 4. **Presisi Deterministik untuk Koordinat GPS & Jarak:** Koordinat geografis (`latitude`, `longitude`) memakai `NUMERIC(10,7)` (presisi hingga ±1,1 sentimeter di ekuator tanpa galat pembulatan biner IEEE-754), sedangkan hasil perhitungan jarak Haversine (`distance_meters`) dan akurasi perangkat (`accuracy_meters`) memakai `NUMERIC(8,2)`.
@@ -48,7 +25,7 @@ Skema ini dibangun di atas enam prinsip desain basis data:
 
 ### 2.1 Konfigurasi Lingkungan & Koneksi
 
-Mengacu pada [.env](file:///home/venom/Desktop/developement/laravel/absensi-cleaning-service/.env) dan [config/database.php](file:///home/venom/Desktop/developement/laravel/absensi-cleaning-service/config/database.php):
+Mengacu pada `.env` dan [config/database.php](../config/database.php):
 
 | Parameter | Nilai Konfigurasi | Keterangan |
 |---|---|---|
@@ -116,7 +93,7 @@ Basis data `db_absensi_cleaning_service` terdiri atas **5 tabel domain inti** da
 
 ### 4.1 Tabel `users`
 
-Menyimpan identitas seluruh pengguna sistem beserta peran operasional dan status keaktifan akun. Tabel ini memperluas tabel `users` bawaan pada [0001_01_01_000000_create_users_table.php](file:///home/venom/Desktop/developement/laravel/absensi-cleaning-service/database/migrations/0001_01_01_000000_create_users_table.php).
+Menyimpan identitas seluruh pengguna sistem beserta peran operasional dan status keaktifan akun. Tabel ini memperluas tabel `users` bawaan pada [0001_01_01_000000_create_users_table.php](../database/migrations/0001_01_01_000000_create_users_table.php).
 
 | Kolom | Tipe PostgreSQL | Null | Default | Constraint & Aturan | Keterangan |
 |---|---|---|---|---|---|
@@ -267,7 +244,7 @@ Menyimpan catatan **Absensi Foto** (`check_in` untuk **Absen Masuk** dan `check_
   Menegakkan aturan bisnis **AB-05** di level mesin basis data: setiap `work_schedule_id` hanya boleh memiliki paling banyak 1 baris `'check_in'` dan 1 baris `'check_out'`. Pengiriman ganda (klik ganda atau dua tab paralel) pasti ditolak PostgreSQL apabila terjadi *race condition*.
 
 **Catatan Penentuan Status Kehadiran Gabungan di UI (*Riwayat absensi*):**
-Sesuai [PRD.md](file:///home/venom/Desktop/developement/laravel/absensi-cleaning-service/docs/PRD.md) (§4.4) dan [ARCHITECTURE.md](file:///home/venom/Desktop/developement/laravel/absensi-cleaning-service/docs/ARCHITECTURE.md) (§4.5), tampilan ringkasan status per jadwal pada halaman **Riwayat absensi** diturunkan dari pasangan baris `attendances` milik `work_schedule_id`:
+Sesuai [PRD.md](PRD.md) (§4.4) dan [ARCHITECTURE.md](ARCHITECTURE.md) (§4.2), tampilan ringkasan status per jadwal pada halaman **Riwayat absensi** diturunkan dari pasangan baris `attendances` milik `work_schedule_id`:
 - Terdapat `'check_in'` dengan `status = 'on_time'` dan sudah ada `'check_out'` → **Hadir**
 - Terdapat `'check_in'` dengan `status = 'late'` → **Terlambat** (`+ {late_minutes} menit`)
 - Terdapat `'check_in'` tanpa `'check_out'` → **Belum Pulang**
@@ -280,21 +257,9 @@ Sesuai [PRD.md](file:///home/venom/Desktop/developement/laravel/absensi-cleaning
 
 ---
 
-## 5. Spesifikasi Tabel Infrastruktur Laravel Bawaan
+## 5. Tabel Infrastruktur Laravel Bawaan
 
-Tabel-tabel berikut berasal dari 3 migrasi awal Laravel 13 di [database/migrations/](file:///home/venom/Desktop/developement/laravel/absensi-cleaning-service/database/migrations) dan tetap dipertahankan pada database `db_absensi_cleaning_service`:
-
-| Tabel | Kolom Kunci | Tipe PostgreSQL | Indeks & Constraint | Keterangan |
-|---|---|---|---|---|
-| `password_reset_tokens` | `email`, `token`, `created_at` | `VARCHAR(255)`, `VARCHAR(255)`, `TIMESTAMPTZ` | `PRIMARY KEY (email)` | Token reset password pengguna |
-| `sessions` | `id`, `user_id`, `ip_address`, `user_agent`, `payload`, `last_activity` | `VARCHAR(255)`, `BIGINT`, `VARCHAR(45)`, `TEXT`, `TEXT`, `INTEGER` | `PRIMARY KEY (id)`, `INDEX (user_id)`, `INDEX (last_activity)` | Sesi login web (`SESSION_DRIVER=database`); direkomendasikan menambah FK `user_id` opsional atau pembersihan berkala |
-| `cache` | `key`, `value`, `expiration` | `VARCHAR(255)`, `TEXT`, `BIGINT` | `PRIMARY KEY (key)`, `INDEX (expiration)` | Cache store PostgreSQL (`CACHE_STORE=database`) |
-| `cache_locks` | `key`, `owner`, `expiration` | `VARCHAR(255)`, `VARCHAR(255)`, `BIGINT` | `PRIMARY KEY (key)`, `INDEX (expiration)` | Distributed atomic locks |
-| `jobs` | `id`, `queue`, `payload`, `attempts`, `reserved_at`, `available_at`, `created_at` | `BIGINT GENERATED ALWAYS AS IDENTITY`, `VARCHAR(255)`, `TEXT`, `SMALLINT`, `INTEGER`, `INTEGER`, `INTEGER` | `PRIMARY KEY (id)`, `INDEX (queue)` | Antrean tugas asinkron (`QUEUE_CONNECTION=database`) |
-| `job_batches` | `id`, `name`, `total_jobs`, `pending_jobs`, `failed_jobs`, `failed_job_ids`, `options`, `cancelled_at`, `created_at`, `finished_at` | `VARCHAR(255)`, `VARCHAR(255)`, `INTEGER`, `INTEGER`, `INTEGER`, `TEXT`, `TEXT`, `INTEGER`, `INTEGER`, `INTEGER` | `PRIMARY KEY (id)` | Batch job Laravel |
-| `failed_jobs` | `id`, `uuid`, `connection`, `queue`, `payload`, `exception`, `failed_at` | `BIGINT GENERATED ALWAYS AS IDENTITY`, `VARCHAR(255)`, `TEXT`, `TEXT`, `TEXT`, `TEXT`, `TIMESTAMPTZ` | `PRIMARY KEY (id)`, `UNIQUE (uuid)`, `INDEX (connection, queue, failed_at)` | Catatan kegagalan antrean |
-
-*(Catatan PostgreSQL: Pada driver PostgreSQL, kolom `mediumText` dan `longText` dari Laravel Schema Builder otomatis dipetakan menjadi tipe `TEXT` yang mampu menampung hingga ~1 GB per nilai.)*
+7 tabel infrastruktur bawaan berasal dari 3 berkas migrasi awal di [database/migrations/](../database/migrations) dan dipertahankan apa adanya: `password_reset_tokens`, `sessions` (`SESSION_DRIVER=database`), `cache`, `cache_locks` (`CACHE_STORE=database`), `jobs`, `job_batches`, `failed_jobs` (`QUEUE_CONNECTION=database`). *(Catatan PostgreSQL: kolom `mediumText`/`longText` pada migrasi Laravel dipetakan otomatis ke `TEXT`).*
 
 ---
 
@@ -512,84 +477,9 @@ CREATE INDEX idx_attendances_location_recorded_at
 -- Indeks untuk filter laporan status dan tanggal lintas petugas
 CREATE INDEX idx_attendances_recorded_at_mode_status
     ON attendances (recorded_at DESC, mode, status);
-
--- -----------------------------------------------------------------------------
--- 6. Tabel Infrastruktur Laravel Bawaan (database/migrations/0001_01_01_*)
--- -----------------------------------------------------------------------------
-CREATE TABLE password_reset_tokens (
-    email       VARCHAR(255) PRIMARY KEY,
-    token       VARCHAR(255) NOT NULL,
-    created_at  TIMESTAMPTZ NULL
-);
-
-CREATE TABLE sessions (
-    id             VARCHAR(255) PRIMARY KEY,
-    user_id        BIGINT NULL,
-    ip_address     VARCHAR(45) NULL,
-    user_agent     TEXT NULL,
-    payload        TEXT NOT NULL,
-    last_activity  INTEGER NOT NULL
-);
-
-CREATE INDEX idx_sessions_user_id ON sessions (user_id);
-CREATE INDEX idx_sessions_last_activity ON sessions (last_activity);
-
-CREATE TABLE cache (
-    key         VARCHAR(255) PRIMARY KEY,
-    value       TEXT NOT NULL,
-    expiration  BIGINT NOT NULL
-);
-
-CREATE INDEX idx_cache_expiration ON cache (expiration);
-
-CREATE TABLE cache_locks (
-    key         VARCHAR(255) PRIMARY KEY,
-    owner       VARCHAR(255) NOT NULL,
-    expiration  BIGINT NOT NULL
-);
-
-CREATE INDEX idx_cache_locks_expiration ON cache_locks (expiration);
-
-CREATE TABLE jobs (
-    id            BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    queue         VARCHAR(255) NOT NULL,
-    payload       TEXT NOT NULL,
-    attempts      SMALLINT NOT NULL CHECK (attempts >= 0),
-    reserved_at   INTEGER NULL,
-    available_at  INTEGER NOT NULL,
-    created_at    INTEGER NOT NULL
-);
-
-CREATE INDEX idx_jobs_queue ON jobs (queue);
-
-CREATE TABLE job_batches (
-    id              VARCHAR(255) PRIMARY KEY,
-    name            VARCHAR(255) NOT NULL,
-    total_jobs      INTEGER NOT NULL,
-    pending_jobs    INTEGER NOT NULL,
-    failed_jobs     INTEGER NOT NULL,
-    failed_job_ids  TEXT NOT NULL,
-    options         TEXT NULL,
-    cancelled_at    INTEGER NULL,
-    created_at      INTEGER NOT NULL,
-    finished_at     INTEGER NULL
-);
-
-CREATE TABLE failed_jobs (
-    id          BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    uuid        VARCHAR(255) NOT NULL,
-    connection  TEXT NOT NULL,
-    queue       TEXT NOT NULL,
-    payload     TEXT NOT NULL,
-    exception   TEXT NOT NULL,
-    failed_at   TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-
-    CONSTRAINT uq_failed_jobs_uuid UNIQUE (uuid)
-);
-
-CREATE INDEX idx_failed_jobs_conn_queue_failed_at
-    ON failed_jobs (connection, queue, failed_at);
 ```
+
+*(DDL untuk 7 tabel infrastruktur bawaan berada pada `database/migrations/0001_01_01_*`).*
 
 ---
 
@@ -745,7 +635,7 @@ Migrasi awal bawaan Laravel 13 tetap dipertahankan, diikuti oleh migrasi tambaha
 
 ### 9.1 Kebijakan Retensi Foto Dokumentasi (`storage/app/private`)
 
-Sesuai [ARCHITECTURE.md](file:///home/venom/Desktop/developement/laravel/absensi-cleaning-service/docs/ARCHITECTURE.md) (§5.4), seluruh berkas foto absensi disimpan pada disk privat `local` dengan pola struktur direktori berbasis tanggal WIB:
+Sesuai [ARCHITECTURE.md](ARCHITECTURE.md) (§5.4), seluruh berkas foto absensi disimpan pada disk privat `local` dengan pola struktur direktori berbasis tanggal WIB:
 
 ```text
 storage/app/private/attendances/{YYYY}/{MM}/{DD}/schedule-{work_schedule_id}-{mode}-{uuid}.jpg
@@ -773,17 +663,3 @@ Kebijakan siklus hidup foto ditetapkan dalam tiga fase:
 | **`cache` & `cache_locks`** | Entri cache kadaluarsa dibersihkan periodik via `php artisan cache:prune-stale-tags` / pembersihan baris `expiration < extract(epoch from now())`. |
 | **`failed_jobs`** | Dipantau berkala dan dibersihkan via `php artisan queue:prune-failed --hours=720` (retensi 30 hari). |
 | **Backup & Pemeliharaan PostgreSQL** | `pg_dump` terkompresi harian otomatis di luar jam operasional puncak (01.00 WIB) + *autovacuum* PostgreSQL aktif untuk menjaga performa indeks `work_schedules` dan `attendances`. |
-
----
-
-## 10. Matriks Penyelarasan Antar-Dokumen
-
-Bagian ini memastikan konsistensi penamaan tabel, kolom, dan peran antara [PRD.md](file:///home/venom/Desktop/developement/laravel/absensi-cleaning-service/docs/PRD.md), [ARCHITECTURE.md](file:///home/venom/Desktop/developement/laravel/absensi-cleaning-service/docs/ARCHITECTURE.md), dan skema PostgreSQL ini untuk acuan pembuatan [DATABASE-DIAGRAM.md](file:///home/venom/Desktop/developement/laravel/absensi-cleaning-service/docs/DATABASE-DIAGRAM.md) serta tahap implementasi:
-
-| Aspek | Istilah Konseptual / Varian Awal | Penetapan Kanonik di `DATABASE-SCHEME.md` | Catatan Konsistensi |
-|---|---|---|---|
-| **Peran Pengguna** | `Petugas`, `Pengawas/Admin` (kelompok peran) | `users.role` dengan `CHECK (role IN ('petugas', 'pengawas', 'admin'))` | Memisahkan peran `pengawas` (operasional lapangan & monitoring) dan `admin` (administrator sistem penuh); keduanya mewarisi otorisasi **Pengawas/Admin** pada modul operasional. |
-| **Radius Geofence** | Radius *geofence* lokasi klien (meter) | `client_locations.radius_meters` (`INTEGER`) | Nama kolom kanonik PostgreSQL ditetapkan `radius_meters` agar ringkas dan seragam di seluruh dokumen (`PRD.md`, `ARCHITECTURE.md`, `DATABASE-DIAGRAM.md`, `DESIGN.md`); model `ClientLocation` memakai atribut `radius_meters`. |
-| **Status Validasi Geofence** | Validasi GPS wajib sebelum simpan | `attendances.geofence_status` (`'valid'`, `'out_of_radius'`, `'invalid_accuracy'`) | Menyimpan bukti hasil validasi *geofence* server secara eksplisit pada setiap baris absensi. |
-| **Status Ketepatan Waktu** | `OnTime` (*Hadir*), `Late` (*Terlambat*), *Belum Pulang*, `EarlyLeave` (*Pulang Cepat*) | `attendances.status` (`'on_time'`, `'late'`, `'early_leave'`) + `late_minutes` + `early_leave_minutes` | Status *Belum Pulang* tetap diturunkan secara dinamis bila jadwal memiliki `mode = 'check_in'` tanpa `mode = 'check_out'`. |
-| **Catatan Lapangan** | Catatan jadwal / absensi | `work_schedules.notes` dan `attendances.notes` (`TEXT NULL`) | Mendukung catatan penugasan pengawas dan keterangan tambahan pada saat absensi. |
