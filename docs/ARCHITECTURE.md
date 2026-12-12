@@ -105,18 +105,18 @@ flowchart TB
         PG[("PostgreSQL: db_absensi_cleaning_service")]
     end
 
-    UI -->|Aksi UI dan Filter| ROUTER
-    UI -->|Klik Aktifkan kamera| CAM
-    UI -->|Klik Aktifkan kamera atau Perbarui lokasi| GPS
-    CAM -->|Blob image/jpeg 0.85| UPLOAD
-    GPS -->|latitude, longitude, accuracy_meters| UPLOAD
-    UPLOAD -->|POST /absensi-foto FormData + CSRF| ROUTER
-    UI -->|GET /absensi/foto/id| ROUTER
+    UI -->|"Aksi UI dan Filter"| ROUTER
+    UI -->|"Klik Aktifkan kamera"| CAM
+    UI -->|"Klik Aktifkan kamera atau Perbarui lokasi"| GPS
+    CAM -->|"Blob image/jpeg 0.85"| UPLOAD
+    GPS -->|"latitude, longitude, accuracy_meters"| UPLOAD
+    UPLOAD -->|"POST /absensi-foto FormData + CSRF"| ROUTER
+    UI -->|"GET /absensi/foto/id"| ROUTER
 
     ROUTER --> MW
-    MW -->|Halaman dan State Reaktif| LW
-    MW -->|Submit Absensi Foto| CTRL_SUB
-    MW -->|Permintaan Foto Privat| CTRL_IMG
+    MW -->|"Halaman dan State Reaktif"| LW
+    MW -->|"Submit Absensi Foto"| CTRL_SUB
+    MW -->|"Permintaan Foto Privat"| CTRL_IMG
 
     CTRL_SUB --> REQ
     REQ --> SVC_ATT
@@ -130,12 +130,12 @@ flowchart TB
 
     CTRL_IMG --> POL
     CTRL_IMG --> MODELS
-    CTRL_IMG -->|Stream Terotorisasi no-store| UI
+    CTRL_IMG -->|"Stream Terotorisasi no-store"| UI
 
-    SVC_ATT -->|1. Simpan File JPEG Unik dan Rollback jika DB gagal| DISK
-    SVC_ATT -->|2. DB transaction + Lock Baris Jadwal| PG
-    MODELS <-->|Query Eloquent Terindeks| PG
-    MW <-->|Verifikasi Sesi| PG
+    SVC_ATT -->|"1. Simpan File JPEG Unik dan Rollback jika DB gagal"| DISK
+    SVC_ATT -->|"2. DB transaction + Lock Baris Jadwal"| PG
+    MODELS <-->|"Query Eloquent Terindeks"| PG
+    MW <-->|"Verifikasi Sesi"| PG
 ```
 
 ### Karakteristik Jalur Komunikasi
@@ -156,8 +156,10 @@ Struktur berikut mematuhi konvensi standar Laravel 13 pada repositori saat ini t
 app/
 ├── Enums/
 │   ├── AttendanceMode.php           # CheckIn ('check_in'), CheckOut ('check_out')
-│   ├── AttendanceStatus.php         # OnTime ('on_time'), Late ('late')
-│   └── UserRole.php                 # Petugas ('petugas'), PengawasAdmin ('pengawas_admin')
+│   ├── AttendanceStatus.php         # OnTime ('on_time'), Late ('late'), EarlyLeave ('early_leave')
+│   ├── GeofenceStatus.php           # Valid ('valid'), OutOfRadius ('out_of_radius'), InvalidAccuracy ('invalid_accuracy')
+│   ├── UserRole.php                 # Petugas ('petugas'), Pengawas ('pengawas'), Admin ('admin')
+│   └── WorkScheduleStatus.php       # Scheduled ('scheduled'), Completed ('completed'), Cancelled ('cancelled')
 ├── Http/
 │   ├── Controllers/
 │   │   ├── AttendancePhotoController.php       # Penyajian foto dari disk privat terotorisasi
@@ -218,7 +220,7 @@ routes/
 
 #### 1. Layer Routing (`routes/web.php` & `bootstrap/app.php`)
 - Mendefinisikan rute autentikasi (login/logout) dan grup rute terproteksi middleware `['auth', 'active']`.
-- Memisahkan akses modul manajemen (*Lokasi Klien*, *Master Shift*, *Penugasan Jadwal*, *Kelola Petugas*) di bawah middleware peran `role:pengawas_admin`.
+- Memisahkan akses modul manajemen (*Lokasi Klien*, *Master Shift*, *Penugasan Jadwal*, *Kelola Petugas*) di bawah middleware peran `role:pengawas,admin`.
 - Mengekspos rute operasional inti:
   - `GET /beranda` -> `HomeDashboard`
   - `GET /jadwal-kerja` -> `WorkScheduleManager`
@@ -275,13 +277,13 @@ routes/
 #### 5. Layer Models, Enums & Policies (`app/Models/`, `app/Enums/`, `app/Policies/`)
 - **Models**:
   - `User`: Memiliki `role` (cast ke `UserRole`), `is_active` (boolean), relasi `workSchedules()`, dan `attendances()`.
-  - `ClientLocation`: Menyimpan nama lokasi, kode lokasi, alamat, `latitude`, `longitude`, `geofence_radius_meters`, dan `is_active`. Tidak pernah *hard delete* bila sudah dipakai di jadwal/absensi.
-  - `Shift`: Menyimpan nama shift, `start_time`, `end_time`, `is_overnight`, batas menit `early_check_in_minutes`, `late_tolerance_minutes`, `check_in_close_after_minutes`, serta jendela absen pulang (`check_out_open_before_minutes`, `check_out_close_after_minutes`).
-  - `WorkSchedule`: Menghubungkan `user_id`, `client_location_id`, `shift_id`, `work_date`, serta status penjadwalan.
-  - `Attendance`: Menyimpan `work_schedule_id`, `user_id`, `client_location_id`, `mode` (`AttendanceMode`), `recorded_at` (WIB / timestamptz), `status` (`AttendanceStatus`: `OnTime` tampil sebagai *Hadir*, `Late` tampil sebagai *Terlambat*; sedangkan status *Belum Pulang* diturunkan secara dinamis bila baru terdapat `CheckIn` tanpa `CheckOut`), `late_minutes`, `latitude`, `longitude`, `accuracy_meters`, `distance_meters`, dan `photo_path` (path relatif pada disk `local`).
+  - `ClientLocation`: Menyimpan nama lokasi, kode lokasi, alamat, `latitude`, `longitude`, `radius_meters`, dan `is_active`. Tidak pernah *hard delete* bila sudah dipakai di jadwal/absensi.
+  - `Shift`: Menyimpan nama shift, `start_time`, `end_time`, `is_overnight`, batas menit `early_check_in_minutes`, `late_tolerance_minutes`, `check_in_close_after_minutes`, serta jendela absen pulang (`check_out_open_before_minutes`, `early_leave_tolerance_minutes`, `check_out_close_after_minutes`).
+  - `WorkSchedule`: Menghubungkan `user_id`, `client_location_id`, `shift_id`, `work_date`, serta status penjadwalan (`WorkScheduleStatus`: `scheduled`, `completed`, `cancelled`).
+  - `Attendance`: Menyimpan `work_schedule_id`, `user_id`, `client_location_id`, `mode` (`AttendanceMode`), `recorded_at` (WIB / timestamptz), `status` (`AttendanceStatus`: `OnTime` tampil sebagai *Hadir*, `Late` tampil sebagai *Terlambat*, `EarlyLeave` tampil sebagai *Pulang Cepat*; sedangkan status *Belum Pulang* diturunkan secara dinamis bila baru terdapat `CheckIn` tanpa `CheckOut`), `late_minutes`, `early_leave_minutes`, `latitude`, `longitude`, `accuracy_meters`, `distance_meters`, `geofence_status` (`GeofenceStatus`), `photo_disk` (`'local'`), dan `photo_path` (path relatif pada disk `local`).
 - **Policies**:
-  - `AttendancePolicy`: `create` mensyaratkan akun aktif dan kepemilikan jadwal valid; `view` dan `viewPhoto` hanya mengizinkan pemilik (`$attendance->user_id === $user->id`) atau `$user->isSupervisorAdmin()`.
-  - `ClientLocationPolicy`, `ShiftPolicy`, `WorkSchedulePolicy`: Membatasi seluruh aksi tulis (`create`, `update`, `deactivate`, `delete`) hanya kepada `PengawasAdmin`, sedangkan `Petugas` hanya berhak membaca jadwal miliknya sendiri.
+  - `AttendancePolicy`: `create` mensyaratkan akun aktif dan kepemilikan jadwal valid; `view` dan `viewPhoto` hanya mengizinkan pemilik (`$attendance->user_id === $user->id`) atau `$user->isSupervisorAdmin()` (`pengawas` / `admin`).
+  - `ClientLocationPolicy`, `ShiftPolicy`, `WorkSchedulePolicy`: Membatasi seluruh aksi tulis (`create`, `update`, `deactivate`, `delete`) hanya kepada peran `pengawas` dan `admin` (**Pengawas/Admin**), sedangkan `petugas` hanya berhak membaca jadwal miliknya sendiri.
 
 ---
 
@@ -333,7 +335,7 @@ Seluruh siklus pengambilan foto dijalankan di browser melalui modul `resources/j
 
    - **Keputusan Geofence:**
      - Pastikan `clientLocation->is_active === true`.
-     - Pastikan `round($distanceMeters, 2) <= $clientLocation->geofence_radius_meters`.
+     - Pastikan `round($distanceMeters, 2) <= $clientLocation->radius_meters`.
      - Jika jarak melebihi radius, server menolak dengan **HTTP 422** dan pesan informatif: *"Lokasi Anda berada di luar radius lokasi klien ([jarak] m dari batas [radius] m)."* tanpa menyimpan foto maupun record absensi.
      - Nilai `accuracy_meters` dari browser ikut disimpan pada tabel `attendances` sebagai jejak audit Pengawas/Admin. Apabila `accuracy_meters` melebihi ambang konfigurasi keandalan (mis. `> 200` meter pada konfigurasi `config/attendance.php`), server dapat menandai atau menolak pengajuan agar petugas mengambil ulang pembacaan GPS di area dengan sinyal lebih stabil (sesuai `PRD.md` EC-05).
 
@@ -367,7 +369,7 @@ Aturan detil jendela waktu di `AttendanceService`:
    - Batas ketepatan waktu adalah `shift_start + late_tolerance_minutes`. Bila masuk setelah batas tersebut namun masih sebelum jendela Absen Masuk ditutup (`shift_end` atau batas konfigurasi shift), absensi tetap diterima dengan status `Late` (`Terlambat`) dan menyimpan `late_minutes`.
 4. **Jendela Absen Pulang:**
    - Hanya terbuka jika sudah ada `Absen Masuk` pada `work_schedule_id` yang sama.
-   - Dibuka sejak `shift_end - check_out_open_before_minutes` (mis. 15–30 menit sebelum jam selesai shift, atau dapat dikonfigurasi per shift) hingga `shift_end + check_out_close_after_minutes` (mis. toleransi pulang 120 menit setelah jam selesai shift).
+   - Dibuka sejak `shift_end - check_out_open_before_minutes` (mis. 15–30 menit sebelum jam selesai shift, atau dapat dikonfigurasi per shift) hingga `shift_end + check_out_close_after_minutes` (mis. toleransi pulang 120 menit setelah jam selesai shift). Bila pulang sebelum `shift_end - early_leave_tolerance_minutes`, status tercatat sebagai `EarlyLeave` (`early_leave`) beserta `early_leave_minutes`.
 5. **Pencegahan Manipulasi & Duplikasi Paralel:**
    - Saat request `POST /absensi-foto` diproses, `AttendanceService` membungkus pengecekan mode dan insert ke dalam `DB::transaction()` dan mengunci baris `WorkSchedule::whereKey($scheduleId)->lockForUpdate()->firstOrFail()`.
    - Basis data PostgreSQL juga menegakkan *unique index* pada `(work_schedule_id, mode)` di tabel `attendances`. Kombinasi *row-level lock* + *unique constraint* menjamin klik ganda atau pengiriman multi-tab tidak pernah menghasilkan dua catatan Masuk atau dua catatan Pulang.
@@ -387,7 +389,7 @@ Aturan detil jendela waktu di `AttendanceService`:
 3. **Penyajian melalui Route Terotorisasi (`AttendancePhotoController`):**
    - Route `GET /absensi/foto/{attendance}` dilindungi middleware `['auth', 'active']`.
    - Kontroler memanggil `$this->authorize('viewPhoto', $attendance)`:
-     - Mengembalikan `true` hanya jika `$user->id === $attendance->user_id` **atau** `$user->role === UserRole::PengawasAdmin`.
+     - Mengembalikan `true` hanya jika `$user->id === $attendance->user_id` **atau** `$user->isSupervisorAdmin()` (`UserRole::Pengawas` / `UserRole::Admin`).
      - Pengguna lain (termasuk sesama Petugas) menerima **HTTP 403 Forbidden**; pengguna belum login menerima **HTTP 401/302 ke login**.
    - Respons stream file menyertakan header:
      - `Content-Type: image/jpeg`
@@ -407,7 +409,7 @@ Sistem menerapkan kontrol akses berbasis peran (*Role-Based Access Control*) sed
 |---|---|---|
 | **Autentikasi Sesi** | Guard `web` + `SESSION_DRIVER=database` di PostgreSQL | Password di-hash dengan `bcrypt` (`BCRYPT_ROUNDS=12`). Cookie sesi bersifat `HttpOnly`, `SameSite=Lax`, dan `Secure` di produksi HTTPS. |
 | **Status Akun Aktif** | Kolom `users.is_active` + middleware `EnsureUserIsActive` | Saat login, akun dengan `is_active = false` ditolak. Jika akun dinonaktifkan oleh Pengawas/Admin saat sesi masih berjalan, middleware otomatis memutus sesi (`Auth::logout()`) dan mengarahkan ke halaman login. |
-| **Otorisasi Rute & Livewire** | Middleware `role:pengawas_admin` + `Policy` pada setiap komponen & kontroler | Rute manajemen lokasi klien, shift, jadwal kerja, akun pengguna, dan monitoring lintas lokasi hanya terbuka untuk `PengawasAdmin`. Petugas hanya bisa melihat jadwal dan riwayat miliknya (`where('user_id', auth()->id())`). |
+| **Otorisasi Rute & Livewire** | Middleware `role:pengawas,admin` + `Policy` pada setiap komponen & kontroler | Rute manajemen lokasi klien, shift, jadwal kerja, akun pengguna, dan monitoring lintas lokasi hanya terbuka untuk peran `pengawas` dan `admin` (**Pengawas/Admin**). Petugas hanya bisa melihat jadwal dan riwayat miliknya (`where('user_id', auth()->id())`). |
 | **Proteksi CSRF** | Token CSRF pada form Livewire & header `X-CSRF-TOKEN` pada `fetch FormData` | Mencegah pengajuan absensi lintas situs (*Cross-Site Request Forgery*). |
 | **Rate Limiting** | `RateLimiter` pada rute login dan `POST /absensi-foto` | Mencegah *brute force* login dan membatasi *flooding* unggahan biner ke server. |
 
@@ -438,7 +440,7 @@ Seluruh skenario kegagalan berikut mengacu pada `EC-01` s.d. `EC-10` di [PRD.md]
 | **Kamera tidak ada / sibuk / tidak cocok** (`EC-02`) | `NotFoundError`, `NotReadableError`, `OverconstrainedError` | Tetap di state `camera-permission`; hentikan track sisa bila ada; tampilkan banner `danger` spesifik sesuai jenis error. | Petugas menutup aplikasi lain yang memakai kamera atau mengganti perangkat, lalu klik **Aktifkan kamera**. |
 | **Akses bukan HTTPS (*Insecure Context*)** | `!window.isSecureContext` | Blokir aktivasi kamera/GPS; tampilkan banner `danger` bahwa fitur kamera dan lokasi memerlukan koneksi HTTPS yang aman. | Administrator memastikan aplikasi diakses melalui HTTPS (atau `localhost` saat pengembangan). |
 | **Izin GPS ditolak / nonaktif / timeout** (`EC-03`) | `PERMISSION_DENIED`, `POSITION_UNAVAILABLE`, `TIMEOUT` | Validasi GPS bersifat wajib: pengiriman absensi diblokir, tampilkan banner `danger` dengan instruksi menyalakan GPS/izin lokasi. | Petugas mengaktifkan layanan lokasi perangkat dan menekan tombol **Perbarui lokasi** tanpa memuat ulang halaman. |
-| **Di luar radius *geofence* lokasi klien** (`EC-04`) | `jarak > geofence_radius_meters` (HTTP 422) | Di pratinjau tampil peringatan di luar radius; saat submit, server menolak HTTP 422 dengan selisih jarak (`[jarak] m dari batas [radius] m`); foto & record **tidak disimpan**. | Petugas berpindah ke dalam area kerja lokasi klien, klik **Perbarui lokasi**, lalu mengirim ulang foto yang sudah diambil. |
+| **Di luar radius *geofence* lokasi klien** (`EC-04`) | `jarak > radius_meters` (HTTP 422) | Di pratinjau tampil peringatan di luar radius; saat submit, server menolak HTTP 422 dengan selisih jarak (`[jarak] m dari batas [radius] m`); foto & record **tidak disimpan**. | Petugas berpindah ke dalam area kerja lokasi klien, klik **Perbarui lokasi**, lalu mengirim ulang foto yang sudah diambil. |
 | **Akurasi GPS terlalu rendah / koordinat tidak valid** (`EC-05`) | Koordinat invalid atau `accuracy_meters` melampaui ambang batas | Tolak pengajuan dengan HTTP 422 dan pesan panduan mencari area dengan sinyal GPS lebih stabil (mis. dekat jendela/pintu gedung). | Petugas menunggu penguncian GPS yang lebih akurat, tekan **Perbarui lokasi**, lalu kirim ulang. |
 | **Di luar jendela shift / tidak ada jadwal aktif** (`EC-06`) | Pergantian menit atau tidak ada jadwal aktif (HTTP 422) | Pada Langkah 01 tombol `Aktifkan kamera` dinonaktifkan; jika jendela habis saat di Langkah 03, server menolak HTTP 422 dan Livewire menyinkronkan status terbaru. | Petugas menghubungi Pengawas/Admin bila penjadwalan belum dibuat atau sudah lewat jendela. |
 | **Duplikasi Absen Masuk / Pulang** (`EC-07`) | Sudah tercatat pada mode terkait (HTTP 409/422) | Batasan unik PostgreSQL + `lockForUpdate()` menolak baris ganda; Livewire menyinkronkan `STATUS HARI INI` dengan waktu yang sudah tercatat. | Tidak perlu aksi ulang; status sudah tersimpan sah di sistem. |
@@ -473,8 +475,8 @@ Mengacu pada `composer.json` dan aturan proyek (`AGENTS.md`), verifikasi impleme
 Dokumen arsitektur ini menetapkan keputusan desain yang wajib dirujuk secara konsisten oleh dokumen perancangan berikutnya:
 
 1. **Acuan ke `docs/DATABASE-SCHEME.md` & `docs/DATABASE-DIAGRAM.md`:**
-   - Lima tabel domain utama pada PostgreSQL (`db_absensi_cleaning_service`): `users`, `client_locations`, `shifts`, `work_schedules`, dan `attendances` (ditambah tabel infrastruktur Laravel `sessions`, `cache`, `jobs`, `password_reset_tokens`).
-   - Kolom wajib kunci pada `attendances` untuk mendukung arsitektur ini: `work_schedule_id`, `user_id`, `client_location_id`, `mode`, `recorded_at`, `status`, `late_minutes`, `latitude`, `longitude`, `accuracy_meters`, `distance_meters`, dan `photo_path`, beserta *unique constraint* `(work_schedule_id, mode)`.
+   - Lima tabel domain utama pada PostgreSQL (`db_absensi_cleaning_service`): `users`, `client_locations`, `shifts`, `work_schedules`, dan `attendances` (ditambah 7 tabel infrastruktur Laravel: `password_reset_tokens`, `sessions`, `cache`, `cache_locks`, `jobs`, `job_batches`, `failed_jobs`).
+   - Kolom wajib kunci pada `attendances` untuk mendukung arsitektur ini: `work_schedule_id`, `user_id`, `client_location_id`, `mode`, `recorded_at`, `status`, `late_minutes`, `early_leave_minutes`, `latitude`, `longitude`, `accuracy_meters`, `distance_meters`, `geofence_status`, `photo_disk`, dan `photo_path`, beserta *unique constraint* `(work_schedule_id, mode)`.
 2. **Acuan ke `docs/USE-CASE-DIAGRAM.md`, `docs/SQUENCE-DIAGRAM.md`, dan `docs/DIAGRAM-ACTIVITY.md`:**
    - Penamaan aktor tetap konsisten: **Petugas** dan **Pengawas/Admin**.
    - Alur sequence dan activity wajib mencerminkan interaksi **Browser (`getUserMedia` + `Geolocation API` + `FormData`) -> `AttendanceSubmissionController` -> `AttendanceService` & `GeofenceService` -> Private Disk `local` -> PostgreSQL**, serta rute terotorisasi **Pengawas/Admin / Petugas -> `AttendancePhotoController` -> `AttendancePolicy` -> Private Disk `local`**.
